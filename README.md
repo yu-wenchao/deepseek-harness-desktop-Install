@@ -9,8 +9,387 @@ DeepSeek Harness 一键安装器（桌面版）稳定版本下载地址：https:
 
 DeepSeek Harness 一键安装器（桌面版）（最终交付版，修复了插件市场部分插件拦截问题）客户端反向拦截：代理劫持 DSH CLI 调用（不用改插件市场源码）下载地址：https://github.com/yu-wenchao/deepseek-harness-desktop-Install/releases/download/v.30/DeepSeekHarnessSetup-desktop-4.0.exe
 
+DeepSeek Harness 一键安装器（桌面版）客户端（核心修复：脏环境变量导致白屏）下载地址：**https://github.com/yu-wenchao/deepseek-harness-desktop-Install/releases/download/v.30/DeepSeekHarnessSetup-desktop-5.0.exe
+
 ---
 
+# DeepSeekHarness Desktop v5.0 — 安装与修复指南
+
+> **版本：** 5.0 | **日期：** 2026-08-26 | **安装包：** `DeepSeekHarnessSetup-desktop-5.0.exe` (41.96 MB)
+>
+> **SHA256：** `89E0795692AC96CA23C96FEB279FB138C818B35BFB9F28D7F87AA3CBFE393606`
+
+---
+
+## 目录
+
+- [一、这是什么](#一这是什么)
+- [二、v5.0 修复了什么](#二v50-修复了什么)
+- [三、环境要求](#三环境要求)
+- [四、安装步骤](#四安装步骤)
+- [五、启动与验证](#五启动与验证)
+- [六、从旧版本升级](#六从旧版本升级)
+- [七、卸载](#七卸载)
+- [八、常见问题排查](#八常见问题排查)
+- [九、手动修复（高级用户）](#九手动修复高级用户)
+- [十、技术细节（开发者参考）](#十技术细节开发者参考)
+
+---
+
+## 一、这是什么
+
+DeepSeekHarness Desktop 是一个基于 WebView2 的桌面客户端，用于运行 DeepSeek Harness 智能助手平台。安装包会自动完成以下工作：
+
+| 组件 | 说明 |
+|------|------|
+| Node.js 运行时 | 内嵌 Node.js，无需单独安装 |
+| pnpm 包管理器 | 内嵌 pnpm，用于安装插件 |
+| Harness 核心 | 后端服务（API 网关、插件系统、会话管理） |
+| WebView2 桌面壳 | C# WinForms 桌面窗口，嵌入 WebView2 加载前端 UI |
+| 预装插件 | 插件市场、皮肤中心、图像理解、提示词润色 |
+| WebView2 运行时 | 自动下载安装 Microsoft Edge WebView2 Runtime |
+
+---
+
+## 二、v5.0 修复了什么
+
+### 2.1 核心修复：脏环境变量导致白屏
+
+**问题：** 部分用户的系统中存在一个名为 `WEBVIEW2_BROWSER_EXECUTABLE_FOLDER` 的用户级环境变量，指向一个**已删除的旧安装目录**。WebView2 初始化时会读取该变量，如果路径不存在就会永久卡住，表现为窗口白屏 + "未响应"。
+
+**修复：**
+- **安装器**：在安装步骤 7/7 自动检测并修正该环境变量
+- **桌面客户端**：启动时自动验证环境变量有效性，无效则扫描系统中实际安装的最高版本 WebView2 运行时并修正
+
+**效果：** 无论环境变量从哪来，只要指向的目录不存在或没有 `msedgewebview2.exe`，就自动修正。用户无需手动干预。
+
+### 2.2 插件包误删修复
+
+**问题：** 旧版本的 `HealProfileBundles()` 函数会将 `@deepseek-ai/dsh-base` 和 `@deepseek-ai/dsh-web-app` 误判为"未解析"的第三方插件并删除，导致 Node 服务端 5 个插件因缺少核心服务无法激活。
+
+**修复：** 添加 `@deepseek-ai/*` 命名空间豁免，内置基础包不会被误删。
+
+### 2.3 线程死锁修复
+
+**问题：** 原始 `Log()` 方法使用同步 `Invoke`，在 UI 线程繁忙时会导致 boot 线程与 UI 线程互相等待，造成死锁。
+
+**修复：** 改为异步 `BeginInvoke`，消除死锁风险。
+
+### 2.4 修复总览
+
+| # | 修复项 | 影响范围 | 严重程度 |
+|---|--------|----------|----------|
+| 1 | WebView2 环境变量验证与自动修正 | 安装器 + 桌面客户端 | **关键** — 解决白屏 |
+| 2 | `@deepseek-ai/` bundle 豁免 | 安装器 | **高** — 解决插件不加载 |
+| 3 | Log 方法死锁修复 | 桌面客户端 | **中** — 防止偶发卡死 |
+| 4 | 安装器首次安装时修正环境变量 | 安装器 | **关键** — 防止新用户也中招 |
+
+---
+
+## 三、环境要求
+
+| 要求 | 最低 | 推荐 |
+|------|------|------|
+| 操作系统 | Windows 10 (1803+) | Windows 10/11 最新 |
+| .NET Framework | 4.0 | 4.8（系统自带） |
+| WebView2 Runtime | 任意版本 | 最新版（安装器会自动安装） |
+| 磁盘空间 | 200 MB | 500 MB |
+| 内存 | 2 GB | 4 GB |
+
+> **注意：** 安装器会自动检测并安装 WebView2 Runtime，无需手动下载。
+
+---
+
+## 四、安装步骤
+
+### 4.1 首次安装
+
+1. 双击 `DeepSeekHarnessSetup-desktop-5.0.exe`
+2. 阅读并接受许可协议
+3. 选择安装路径
+4. 等待安装完成（约 1-3 分钟，取决于网络速度）
+5. 安装完成后桌面客户端会自动启动
+
+### 4.2 安装过程说明
+
+| 步骤 | 内容 | 耗时 |
+|------|------|------|
+| 1/7 | 检测系统环境（.NET、WebView2） | ~5 秒 |
+| 2/7 | 安装 Node.js 运行时 | ~10 秒 |
+| 3/7 | 安装 pnpm 包管理器 | ~5 秒 |
+| 4/7 | 下载 Harness 核心包 | ~30-120 秒 |
+| 5/7 | 初始化数据目录和模型网关 | ~5 秒 |
+| 6/7 | 预装社区插件 | ~10-30 秒 |
+| 7/7 | 释放桌面客户端并创建快捷方式 | ~5 秒 |
+
+### 4.3 安装完成后的文件结构
+
+```
+<安装目录>/
+├── DeepSeekHarness.exe          # 桌面客户端
+├── start.bat                    # 命令行启动脚本
+├── Microsoft.Web.WebView2.*.dll # WebView2 组件
+├── node/                        # Node.js 运行时
+├── harness/                     # Harness 核心代码
+├── dsh-home/                    # 用户数据目录
+└── runtime/                     # 运行时数据
+```
+
+---
+
+## 五、启动与验证
+
+### 5.1 启动方式
+
+| 方式 | 说明 |
+|------|------|
+| **桌面快捷方式** | 安装后自动创建，双击即可 |
+| **直接运行** | 双击 `<安装目录>\DeepSeekHarness.exe` |
+| **命令行** | 双击 `<安装目录>\start.bat` |
+
+### 5.2 验证启动成功
+
+启动后你应该看到：
+
+1. **桌面窗口出现** — 一个独立的 WebView2 窗口
+2. **窗口内显示 DeepSeek Harness 界面** — 白屏消失，正常加载前端 UI
+3. **窗口标题** — 显示 "DeepSeek Harness"
+4. **任务栏** — 出现 DeepSeek Harness 图标
+
+### 5.3 诊断日志
+
+如果启动异常，诊断日志会写入 `<安装目录>\dsh-webview2-diag.log`。
+
+---
+
+## 六、从旧版本升级
+
+### 6.1 从 3.0/4.0 升级
+
+直接运行 `DeepSeekHarnessSetup-desktop-5.0.exe`，安装到**相同目录**。安装器会覆盖旧文件，保留用户数据。
+
+- 安装前建议关闭旧版本的桌面客户端
+- 用户数据（`dsh-home/` 目录）不会被删除
+- 预装插件会保留
+
+### 6.2 全新安装（删除旧版本后重装）
+
+1. 先卸载旧版本（见[卸载](#七卸载)）
+2. 运行 `DeepSeekHarnessSetup-desktop-5.0.exe`
+3. 安装到任意目录
+
+> **v5.0 的优势：** 即使旧版本残留了脏环境变量，v5.0 安装器和客户端都会自动修正，无需手动清理。
+
+---
+
+## 七、卸载
+
+### 7.1 标准卸载
+
+1. 打开 Windows 设置 → 应用 → 安装的应用
+2. 搜索 "DeepSeek Harness"
+3. 点击卸载
+
+### 7.2 手动卸载
+
+```
+# 删除安装目录
+rd /s /q "<安装目录>"
+
+# 删除桌面快捷方式
+del "%USERPROFILE%\Desktop\DeepSeekHarness.lnk"
+
+# （可选）清除脏环境变量
+reg delete "HKCU\Environment" /v "WEBVIEW2_BROWSER_EXECUTABLE_FOLDER" /f
+```
+
+### 7.3 重装后能否正常启动？
+
+**v5.0：能。**
+
+| 场景 | v3.0/v4.0 | v5.0 |
+|------|-----------|------|
+| 全新安装 | ✅ | ✅ |
+| 删除旧目录 + 重装 | ❌ | ✅ |
+| 脏环境变量 + 直接双击 exe | ❌ | ✅ |
+| 安装器首次安装 | ❌ | ✅ |
+
+---
+
+## 八、常见问题排查
+
+### Q1: 启动后白屏
+
+检查诊断日志：
+
+```
+type <安装目录>\dsh-webview2-diag.log
+```
+
+如果日志显示 `EnsureWV2BF enter, existing='xxx'` 且指向不存在的目录 → v5.0 会自动修正。确认 WebView2 Runtime 已安装：
+
+```
+dir "C:\Program Files (x86)\Microsoft\EdgeWebView\Application"
+```
+
+### Q2: 插件不加载 / 服务启动失败
+
+检查 `dsh-home\profiles\web\package.json` 的 `bundles` 数组，确认包含 `@deepseek-ai/dsh-base` 和 `@deepseek-ai/dsh-web-app`。如果缺失，删除 `dsh-home` 目录后重新安装。
+
+### Q3: 安装器提示"WebView2 Runtime 安装失败"
+
+手动下载 WebView2 Runtime：https://developer.microsoft.com/en-us/microsoft-edge/webview2/ ，选择 "Evergreen Standalone Installer"。
+
+### Q4: 启动后窗口闪烁 / 未响应
+
+升级到 v5.0，该问题已修复。
+
+### Q5: 如何查看 WebView2 版本？
+
+```
+dir "C:\Program Files (x86)\Microsoft\EdgeWebView\Application"
+```
+
+### Q6: 如何清除脏环境变量？
+
+```
+reg delete "HKCU\Environment" /v "WEBVIEW2_BROWSER_EXECUTABLE_FOLDER" /f
+```
+
+然后注销重登录或重启。
+
+---
+
+## 九、手动修复（高级用户）
+
+> 以下操作仅在 v5.0 无法解决问题时使用。普通用户请直接升级到 v5.0。
+
+### 9.1 手动修正环境变量
+
+```
+reg query "HKCU\Environment" /v "WEBVIEW2_BROWSER_EXECUTABLE_FOLDER"
+
+reg add "HKCU\Environment" /v "WEBVIEW2_BROWSER_EXECUTABLE_FOLDER" /t REG_SZ /d "C:\Program Files (x86)\Microsoft\EdgeWebView\Application\151.0.4129.107" /f
+
+reg delete "HKCU\Environment" /v "WEBVIEW2_BROWSER_EXECUTABLE_FOLDER" /f
+```
+
+然后注销重登录或重启。
+
+### 9.2 手动恢复被误删的 bundle
+
+编辑 `dsh-home\profiles\web\package.json`，确保 `bundles` 数组包含：
+
+```json
+{
+  "bundles": [
+    "@deepseek-ai/dsh-base",
+    "@deepseek-ai/dsh-web-app",
+    "@deepseek-ai/dsh-plugin-manager",
+    "dsh-prompt-enhancer",
+    "dsh-skins",
+    "dsh-tool-describe-image",
+    "deepseek-harness"
+  ]
+}
+```
+
+### 9.3 手动重新编译桌面客户端
+
+```powershell
+$fx = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319'
+& "$fx\csc.exe" /nologo /target:winexe /out:"<安装目录>\DeepSeekHarness.exe" `
+  /reference:"<安装目录>\Microsoft.Web.WebView2.Core.dll" `
+  /reference:"<安装目录>\Microsoft.Web.WebView2.WinForms.dll" `
+  /reference:"$fx\System.dll" /reference:"$fx\System.Core.dll" `
+  /reference:"$fx\System.Drawing.dll" /reference:"$fx\System.Windows.Forms.dll" `
+  /win32manifest:"<源码目录>\release\installer\app.manifest" `
+  "<源码目录>\release\installer\DesktopHost.cs"
+```
+
+---
+
+## 十、技术细节（开发者参考）
+
+### 10.1 修复原理
+
+WebView2 通过 `WEBVIEW2_BROWSER_EXECUTABLE_FOLDER` 环境变量定位 EdgeWebView 运行时。该变量的查找优先级：
+
+1. `WEBVIEW2_BROWSER_EXECUTABLE_FOLDER` 环境变量（最高优先级）
+2. `EdgeUpdate` 注册表键值
+3. 默认安装路径 `C:\Program Files (x86)\Microsoft\EdgeWebView\Application\`
+
+当该变量指向不存在的目录时，WebView2 初始化会永久卡住。
+
+### 10.2 修复后的启动流程
+
+```
+DeepSeekHarness.exe 启动
+  |
+  +-- EnsureWebView2BrowserFolder()
+  |   +-- 读取 WEBVIEW2_BROWSER_EXECUTABLE_FOLDER
+  |   +-- 检查 msedgewebview2.exe 是否存在
+  |   +-- 不存在 -> 扫描 Program Files 下的 EdgeWebView 目录
+  |   +-- 设置为最高版本路径
+  |
+  +-- 启动 Node.js 进程
+  +-- 创建 WebView2 控件
+  +-- 加载前端 UI
+```
+
+### 10.3 源码文件说明
+
+| 文件 | 作用 |
+|------|------|
+| `Installer.cs` | 安装器主程序，负责下载、解压、配置环境 |
+| `DesktopHost.cs` | 桌面客户端（WebView2 宿主），包含环境变量修正逻辑 |
+| `AssemblyInfo.cs` | 程序集元数据（版本号、公司信息） |
+| `app.manifest` | Windows 清单文件（声明兼容性、DPI 感知） |
+| `build.ps1` | 构建脚本，编译 Installer.exe 并嵌入资源 |
+
+### 10.4 环境变量修正逻辑
+
+```csharp
+// DesktopHost.cs 中的 EnsureWebView2BrowserFolder()
+private static void EnsureWebView2BrowserFolder() {
+    var val = Environment.GetEnvironmentVariable("WEBVIEW2_BROWSER_EXECUTABLE_FOLDER");
+    if (!string.IsNullOrEmpty(val) && File.Exists(Path.Combine(val, "msedgewebview2.exe")))
+        return; // 当前值有效，无需修正
+
+    // 扫描 Program Files 下的 EdgeWebView 目录，找最高版本
+    string[] searchRoots = {
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
+            "Microsoft", "EdgeWebView", "Application"),
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+            "Microsoft", "EdgeWebView", "Application"),
+    };
+    foreach (var baseDir in searchRoots) {
+        if (!Directory.Exists(baseDir)) continue;
+        // ... 找最高版本目录并设置环境变量
+    }
+}
+```
+
+---
+
+## 变更日志
+
+### v5.0 (2026-08-26)
+
+- **修复：** 安装器自动检测并修正脏 `WEBVIEW2_BROWSER_EXECUTABLE_FOLDER` 环境变量
+- **修复：** 桌面客户端启动时自动验证并修正 WebView2 运行时路径
+- **修复：** `HealProfileBundles()` 不再误删 `@deepseek-ai/*` 命名空间的基础包
+- **修复：** Log 方法由同步 `Invoke` 改为异步 `BeginInvoke`，消除死锁风险
+
+### v4.0
+
+- 原始版本
+
+### v3.0
+
+- 原始版本
+
+---
 # Agent Note: 拦截 GitHub Release 压缩包 URL，修复插件市场一键安装
 
 Status: implemented
