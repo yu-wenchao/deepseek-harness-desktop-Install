@@ -9,7 +9,7 @@ DeepSeek Harness 一键安装器（桌面版）稳定版本下载地址：https:
 
 DeepSeek Harness 一键安装器（桌面版）（最终交付版，修复了插件市场部分插件拦截问题）客户端反向拦截：代理劫持 DSH CLI 调用（不用改插件市场源码）下载地址：https://github.com/yu-wenchao/deepseek-harness-desktop-Install/releases/download/v.30/DeepSeekHarnessSetup-desktop-4.0.exe
 
-DeepSeek Harness 一键安装器（桌面版）客户端（核心修复：脏环境变量导致白屏）下载地址：**https://github.com/yu-wenchao/deepseek-harness-desktop-Install/releases/download/v.30/DeepSeekHarnessSetup-desktop-5.0.exe
+DeepSeek Harness 一键安装器（桌面版）客户端（核心修复：脏环境变量导致白屏）下载地址：https://github.com/yu-wenchao/deepseek-harness-desktop-Install/releases/download/v.30/DeepSeekHarnessSetup-desktop-5.0.exe
 
 ---
 
